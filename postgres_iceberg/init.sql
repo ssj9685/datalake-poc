@@ -1,0 +1,8 @@
+CREATE TABLE IF NOT EXISTS ingestion_state (
+  id BOOLEAN PRIMARY KEY DEFAULT TRUE,
+  last_event_ts TIMESTAMP NOT NULL DEFAULT '1970-01-01 00:00:00'
+);
+
+INSERT INTO ingestion_state (id, last_event_ts)
+VALUES (TRUE, '1970-01-01 00:00:00')
+ON CONFLICT (id) DO NOTHING;

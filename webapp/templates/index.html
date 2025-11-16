@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>User Event Collector</title>
+    <style>
+      :root {
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        color: #1f2933;
+        background: #f5f7fa;
+      }
+      body {
+        margin: 0;
+        padding: 2rem;
+      }
+      h1 {
+        margin-bottom: 0.5rem;
+      }
+      .card {
+        max-width: 640px;
+        background: #fff;
+        border-radius: 12px;
+        padding: 1.5rem;
+        box-shadow: 0 15px 35px rgba(30, 41, 59, 0.1);
+      }
+      label {
+        display: block;
+        margin-top: 1rem;
+        font-weight: 600;
+      }
+      input,
+      textarea {
+        width: 100%;
+        padding: 0.75rem;
+        border-radius: 8px;
+        border: 1px solid #d2d6dc;
+        font-size: 1rem;
+        font-family: inherit;
+      }
+      textarea {
+        min-height: 120px;
+      }
+      button {
+        margin-top: 1.5rem;
+        width: 100%;
+        padding: 0.85rem;
+        font-size: 1rem;
+        font-weight: 600;
+        border-radius: 8px;
+        border: none;
+        background: #2563eb;
+        color: #fff;
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.6;
+        cursor: progress;
+      }
+      pre {
+        background: #0f172a;
+        color: #e0f2fe;
+        padding: 1rem;
+        border-radius: 8px;
+        overflow-x: auto;
+        font-size: 0.9rem;
+      }
+      .status {
+        margin-top: 1rem;
+        font-weight: 500;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <h1>Event Sender</h1>
+      <p>간단한 UI로 `/events` API에 사용자 행동을 쌓을 수 있습니다.</p>
+      <form id="event-form">
+        <label for="user_id">User ID</label>
+        <input type="number" id="user_id" name="user_id" min="1" value="1" required />
+
+        <label for="action">Action</label>
+        <input type="text" id="action" name="action" placeholder="e.g. CLICK" required />
+
+        <label for="payload">Payload (JSON)</label>
+        <textarea id="payload" name="payload" placeholder='{"page":"/home"}'></textarea>
+
+        <button type="submit">Send Event</button>
+      </form>
+      <button type="button" id="bulk-random-btn">랜덤 이벤트 1000개 자동 생성</button>
+      <div class="status" id="status"></div>
+      <pre id="result">응답이 여기에 표시됩니다.</pre>
+    </div>
+
+    <script>
+      const form = document.getElementById('event-form');
+      const statusEl = document.getElementById('status');
+      const resultEl = document.getElementById('result');
+      const submitBtn = form.querySelector('button');
+      const bulkBtn = document.getElementById('bulk-random-btn');
+
+      const setBusy = (state) => {
+        submitBtn.disabled = state;
+        bulkBtn.disabled = state;
+      };
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        statusEl.textContent = '전송 중...';
+        setBusy(true);
+        try {
+          const payloadText = document.getElementById('payload').value.trim();
+          let payloadObj = null;
+          if (payloadText) {
+            payloadObj = JSON.parse(payloadText);
+          }
+          const body = {
+            user_id: Number(document.getElementById('user_id').value),
+            action: document.getElementById('action').value,
+            payload: payloadObj,
+          };
+          const res = await fetch('/events', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            throw new Error(data.detail || '요청 실패');
+          }
+          statusEl.textContent = '전송 성공!';
+          resultEl.textContent = JSON.stringify(data, null, 2);
+        } catch (err) {
+          statusEl.textContent = '전송 실패';
+          resultEl.textContent = err.message;
+        } finally {
+          setBusy(false);
+        }
+      });
+
+      bulkBtn.addEventListener('click', async () => {
+        statusEl.textContent = '랜덤 이벤트 생성 중...';
+        setBusy(true);
+        try {
+          const res = await fetch('/events/random-bulk?count=1000', {
+            method: 'POST',
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            throw new Error(data.detail || '랜덤 이벤트 생성 실패');
+          }
+          statusEl.textContent = '랜덤 이벤트 1000개 생성 완료';
+          resultEl.textContent = JSON.stringify(data, null, 2);
+        } catch (err) {
+          statusEl.textContent = '랜덤 이벤트 생성 실패';
+          resultEl.textContent = err.message;
+        } finally {
+          setBusy(false);
+        }
+      });
+    </script>
+  </body>
+</html>

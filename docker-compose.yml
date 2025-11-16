@@ -1,0 +1,60 @@
+services:
+  webapp:
+    build: ./webapp
+    container_name: webapp
+    environment:
+      DATABASE_URL: postgresql://src:src@postgres_src:5432/src
+    depends_on:
+      - postgres_src
+    ports:
+      - "8081:8080"
+
+  postgres_src:
+    image: postgres:15
+    container_name: postgres_src
+    environment:
+      POSTGRES_DB: src
+      POSTGRES_USER: src
+      POSTGRES_PASSWORD: src
+    ports:
+      - "5433:5432"
+    volumes:
+      - ./postgres_src/init.sql:/docker-entrypoint-initdb.d/init.sql
+
+  postgres_iceberg:
+    image: postgres:15
+    container_name: postgres_iceberg
+    environment:
+      POSTGRES_DB: iceberg
+      POSTGRES_USER: iceberg
+      POSTGRES_PASSWORD: iceberg
+    ports:
+      - "5434:5432"
+    volumes:
+      - ./postgres_iceberg/init.sql:/docker-entrypoint-initdb.d/init.sql
+
+  minio:
+    image: minio/minio
+    container_name: minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minio
+      MINIO_ROOT_PASSWORD: minio123
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - ./minio-data:/data
+
+  trino:
+    image: trinodb/trino:latest
+    container_name: trino
+    depends_on:
+      - webapp
+      - postgres_src
+      - postgres_iceberg
+      - minio
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./trino/etc:/etc/trino
